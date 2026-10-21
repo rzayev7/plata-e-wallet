@@ -29,7 +29,6 @@ Establish the project's engineering standards before writing business logic.
 * Coding standards
 * Development environment
 * GitHub repository
-* CI pipeline
 * Initial Spring Boot project skeleton, structured by module (see `architecture.md`)
 * **Baseline structured logging** (JSON logs + request/correlation ID filter)
 

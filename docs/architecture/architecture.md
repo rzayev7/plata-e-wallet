@@ -117,7 +117,7 @@ This is a money system, so a few rules are not negotiable:
 * Java 21, Spring Boot, Maven
 * PostgreSQL, Flyway (Flyway owns the schema; `ddl-auto` is `validate`, never `update`)
 * JUnit 5, Testcontainers
-* Docker, GitHub Actions
+* Docker
 
 Redis, Kafka, Kubernetes and the rest appear in the roadmap. They get added when there is a
 problem they solve, and each one gets an ADR first.
@@ -128,7 +128,7 @@ problem they solve, and each one gets an ADR first.
 
 * Business rules in `service/` get unit tests.
 * Endpoints get integration tests against a real PostgreSQL via Testcontainers.
-* CI runs `mvn verify` on every push. A red build is a broken build.
+* `mvn verify` is run locally before pushing. A red build is a broken build.
 
 ---
 

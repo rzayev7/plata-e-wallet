@@ -33,7 +33,6 @@ Throughout its development, Plata explores topics such as:
 * Observability
 * Performance Engineering
 * Testing
-* CI/CD
 * Infrastructure as Code
 
 The software is the learning platform.
@@ -106,7 +105,6 @@ Architectural decisions are documented using Architecture Decision Records (ADRs
 
 * Docker
 * Docker Compose
-* GitHub Actions
 
 ### Testing
 

@@ -1,15 +1,11 @@
 package com.plata;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest
-class PlataApplicationTests {
+/** Smoke test: the full bean graph wires up and the Flyway migrations apply. */
+class PlataApplicationTests extends AbstractIntegrationTest {
 
     @Test
     void contextLoads() {
     }
-
 }

@@ -34,3 +34,16 @@ jwt:
   secret: ${JWT_SECRET}
   access-token-expiration-minutes: 100
   refresh-token-expiration-days: 30
+
+# Phase 0 deliverable: structured (JSON) logs. ECS is used rather than a hand-rolled layout so
+# that field names match what log aggregators already understand. MDC entries published by
+# CorrelationIdFilter and JwtAuthenticationFilter appear as top-level fields, which is what makes
+# "show me every line for this request" a single query.
+# Reading these by hand: ./mvnw spring-boot:run | jq -r '"\(.log.level) \(.message)"'
+logging:
+  structured:
+    format:
+      console: ecs
+  level:
+    root: INFO
+    com.plata: INFO

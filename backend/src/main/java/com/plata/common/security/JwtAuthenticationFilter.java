@@ -1,21 +1,22 @@
 package com.plata.common.security;
 
+import com.plata.common.logging.MdcKeys;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-
-import java.io.IOException;
-import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -56,11 +57,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .getContext()
                     .setAuthentication(authentication);
 
-        } catch (JwtException e) {
-            // JWT invalid / expired
+            MDC.put(MdcKeys.CUSTOMER_ID, customerId.toString());
+
+        } catch (JwtException | IllegalArgumentException e) {
+            // Invalid signature, expired token, or a subject that is not a UUID. Treated the same
+            // way: the request continues unauthenticated and the security chain decides whether
+            // that is allowed. Logged at debug because a stale token is routine, not an incident.
             SecurityContextHolder.clearContext();
+            logger.debug("Rejected bearer token: " + e.getClass().getSimpleName());
         }
 
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            MDC.remove(MdcKeys.CUSTOMER_ID);
+        }
     }
 }

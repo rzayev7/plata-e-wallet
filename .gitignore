@@ -32,7 +32,7 @@ build/
 ### VS Code ###
 .vscode/
 
-### Claude Code ###
+### Local AI/agent tooling ###
 .claude/
 
 ### Env ###

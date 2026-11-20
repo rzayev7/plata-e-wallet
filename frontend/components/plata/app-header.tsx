@@ -16,6 +16,7 @@ import type { SessionProfile } from "@/types/api";
 const NAV = [
   { href: "/dashboard", label: "Accounts" },
   { href: "/activity", label: "Activity" },
+  { href: "/chat", label: "Chat" },
 ] as const;
 
 export function AppHeader({ session }: { session: SessionProfile }) {

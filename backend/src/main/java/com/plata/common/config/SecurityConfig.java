@@ -48,7 +48,7 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/", "/*.html", "/css/**", "/js/**", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers("/ws/**", "/chat.html").permitAll()
+                        .requestMatchers("/ws/**", "/gs-guide-websocket/**", "/chat.html").permitAll()
                         // Role checks live on the controller methods as @PreAuthorize, so that
                         // the rule sits next to the thing it protects rather than in a list that
                         // has to be kept in step with the routes.

@@ -84,3 +84,21 @@ Authorization: Bearer {{recipientToken}}
 {
   "currency": "AZN"
 }
+
+> {%
+    client.global.set("recipientAccountId", response.body.id);
+%}
+
+### 9. Transfer 2.00 AZN to the recipient (MINOR units)
+POST http://localhost:8080/accounts/{{accountId}}/transfer
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "destinationAccountId": "{{recipientAccountId}}",
+  "amount": 200
+}
+
+### 10. Transfer history -> only transfers touching the caller's accounts, newest first
+GET http://localhost:8080/transfers?page=0&size=20
+Authorization: Bearer {{accessToken}}

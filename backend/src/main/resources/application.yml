@@ -18,6 +18,11 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+
 management:
   endpoints:
     web:

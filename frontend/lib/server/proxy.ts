@@ -23,11 +23,13 @@ export async function proxyToBackend(request: NextRequest, segments: string[]): 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const body = hasBody ? await request.text() : undefined;
   const contentType = request.headers.get("content-type");
+  const idempotencyKey = request.headers.get("idempotency-key");
 
   let upstream = await callBackend(path, {
     method: request.method,
     body: body || undefined,
     contentType,
+    idempotencyKey,
     accessToken: jar.get(ACCESS_COOKIE)?.value,
   });
 
@@ -40,10 +42,16 @@ export async function proxyToBackend(request: NextRequest, segments: string[]): 
       rotated = await refreshTokens(refreshToken);
 
       if (rotated) {
+        /*
+         * The same key again, deliberately. If the first attempt reached Spring
+         * and moved money before the token expired, this retry replays that
+         * response instead of moving it a second time.
+         */
         upstream = await callBackend(path, {
           method: request.method,
           body: body || undefined,
           contentType,
+          idempotencyKey,
           accessToken: rotated.accessToken,
         });
       }

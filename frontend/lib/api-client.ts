@@ -12,12 +12,28 @@ export type ApiPath = `/${string}`;
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  /**
+   * Makes the call safe to retry: the backend runs it once per key and replays the stored
+   * response afterwards. Pass one for anything that moves money.
+   */
+  idempotencyKey?: string;
 }
 
-export async function api<T>(path: ApiPath, { method = "GET", body }: RequestOptions = {}): Promise<T> {
+export async function api<T>(
+  path: ApiPath,
+  { method = "GET", body, idempotencyKey }: RequestOptions = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) {
+    headers["content-type"] = "application/json";
+  }
+  if (idempotencyKey) {
+    headers["idempotency-key"] = idempotencyKey;
+  }
+
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    headers: Object.keys(headers).length > 0 ? headers : undefined,
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
   });

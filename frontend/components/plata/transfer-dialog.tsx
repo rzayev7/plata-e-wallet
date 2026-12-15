@@ -39,7 +39,7 @@ export function TransferDialog({ account, open, onOpenChange }: TransferDialogPr
     formState: { errors },
   } = useForm<TransferInput>({
     resolver: zodResolver(transferSchema),
-    defaultValues: { destinationAccountId: "", amount: "" },
+    defaultValues: { destinationAccountId: "", amount: "", reference: "" },
   });
 
   function onSubmit(values: TransferInput) {
@@ -61,7 +61,12 @@ export function TransferDialog({ account, open, onOpenChange }: TransferDialogPr
     }
 
     transfer.mutate(
-      { accountId: account.id, destinationAccountId: values.destinationAccountId, amount },
+      {
+        accountId: account.id,
+        destinationAccountId: values.destinationAccountId,
+        amount,
+        reference: values.reference?.trim() || undefined,
+      },
       {
         onSuccess: () => {
           toast.success(`Sent ${formatMinor(amount, account.currency)}`);
@@ -77,7 +82,7 @@ export function TransferDialog({ account, open, onOpenChange }: TransferDialogPr
         <DialogHeader>
           <DialogTitle>Send money</DialogTitle>
           <DialogDescription>
-            From your {account.currency} account. Both accounts must hold the same currency.
+            From {account.name}. Both accounts must hold the same currency.
           </DialogDescription>
         </DialogHeader>
 
@@ -121,6 +126,20 @@ export function TransferDialog({ account, open, onOpenChange }: TransferDialogPr
                 Available: {formatMinor(account.balanceMinor, account.currency)}
               </FieldDescription>
               <FieldError errors={[errors.amount]} />
+            </Field>
+
+            <Field data-invalid={Boolean(errors.reference)}>
+              <FieldLabel htmlFor="transfer-reference">Reference</FieldLabel>
+              <Input
+                id="transfer-reference"
+                placeholder="Optional note"
+                autoComplete="off"
+                maxLength={140}
+                aria-invalid={Boolean(errors.reference)}
+                {...register("reference")}
+              />
+              <FieldDescription>Both sides see this against the transfer.</FieldDescription>
+              <FieldError errors={[errors.reference]} />
             </Field>
           </FieldGroup>
 

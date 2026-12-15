@@ -6,7 +6,13 @@ import type { ErrorResponseDto, TokenPairDto } from "@/types/api";
 /** One call to Spring. `accessToken` is omitted for the public endpoints. */
 export async function callBackend(
   path: string,
-  init: { method?: string; body?: string; contentType?: string | null; accessToken?: string } = {},
+  init: {
+    method?: string;
+    body?: string;
+    contentType?: string | null;
+    accessToken?: string;
+    idempotencyKey?: string | null;
+  } = {},
 ): Promise<Response> {
   const headers = new Headers({ accept: "application/json" });
 
@@ -15,6 +21,14 @@ export async function callBackend(
   }
   if (init.accessToken) {
     headers.set("authorization", `Bearer ${init.accessToken}`);
+  }
+  if (init.idempotencyKey) {
+    /*
+     * Forwarded, not generated here. The key has to be stable across the retry
+     * the proxy itself performs after a 401, and across any retry the browser
+     * makes — so it belongs to whoever started the request.
+     */
+    headers.set("idempotency-key", init.idempotencyKey);
   }
 
   return fetch(`${BACKEND_URL}${path}`, {

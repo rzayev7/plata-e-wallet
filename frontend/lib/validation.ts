@@ -40,6 +40,7 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 
 export const createAccountSchema = z.object({
   currency: z.enum(CURRENCIES),
+  name: z.string().trim().max(60, "Keep the name under 60 characters").optional(),
 });
 
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
@@ -52,8 +53,19 @@ export const amountSchema = z
     message: "Enter an amount greater than zero, with at most 2 decimals",
   });
 
+/**
+ * The note a customer can attach to a movement. Optional, and capped to match
+ * the `reference` column in migration V11.
+ */
+export const referenceSchema = z
+  .string()
+  .trim()
+  .max(140, "Keep the reference under 140 characters")
+  .optional();
+
 export const moneyMovementSchema = z.object({
   amount: amountSchema,
+  reference: referenceSchema,
 });
 
 export type MoneyMovementInput = z.infer<typeof moneyMovementSchema>;
@@ -61,6 +73,7 @@ export type MoneyMovementInput = z.infer<typeof moneyMovementSchema>;
 export const transferSchema = z.object({
   destinationAccountId: z.uuid("Enter the recipient's account ID"),
   amount: amountSchema,
+  reference: referenceSchema,
 });
 
 export type TransferInput = z.infer<typeof transferSchema>;

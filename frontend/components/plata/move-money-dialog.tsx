@@ -58,7 +58,7 @@ export function MoveMoneyDialog({ account, action, open, onOpenChange }: MoveMon
     formState: { errors },
   } = useForm<MoneyMovementInput>({
     resolver: zodResolver(moneyMovementSchema),
-    defaultValues: { amount: "" },
+    defaultValues: { amount: "", reference: "" },
   });
 
   function onSubmit(values: MoneyMovementInput) {
@@ -81,7 +81,7 @@ export function MoveMoneyDialog({ account, action, open, onOpenChange }: MoveMon
 
     /* The backend takes minor units: 5.00 goes over the wire as 500. */
     mutation.mutate(
-      { accountId: account.id, amount },
+      { accountId: account.id, amount, reference: values.reference?.trim() || undefined },
       {
         onSuccess: () => {
           toast.success(`${copy.submit} of ${formatMinor(amount, account.currency)} completed`);
@@ -121,6 +121,20 @@ export function MoveMoneyDialog({ account, action, open, onOpenChange }: MoveMon
                 Available: {formatMinor(account.balanceMinor, account.currency)}
               </FieldDescription>
               <FieldError errors={[errors.amount]} />
+            </Field>
+
+            <Field data-invalid={Boolean(errors.reference)}>
+              <FieldLabel htmlFor={`${action}-reference`}>Reference</FieldLabel>
+              <Input
+                id={`${action}-reference`}
+                placeholder="Optional note"
+                autoComplete="off"
+                maxLength={140}
+                aria-invalid={Boolean(errors.reference)}
+                {...register("reference")}
+              />
+              <FieldDescription>Shown against this movement in your activity.</FieldDescription>
+              <FieldError errors={[errors.reference]} />
             </Field>
           </FieldGroup>
 

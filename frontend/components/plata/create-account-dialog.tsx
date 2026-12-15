@@ -14,9 +14,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useCreateAccount } from "@/hooks/use-accounts";
 import { messageOf } from "@/lib/api-client";
+import { MAX_ACCOUNT_NAME_LENGTH } from "@/lib/accounts";
 import { cn } from "cn";
 import { CURRENCIES, type Currency } from "@/types/api";
 
@@ -30,18 +32,24 @@ interface CreateAccountDialogProps {
 export function CreateAccountDialog({ open, onOpenChange, takenCurrencies }: CreateAccountDialogProps) {
   const available = CURRENCIES.filter((code) => !takenCurrencies.includes(code));
   const [currency, setCurrency] = useState<Currency | null>(available[0] ?? null);
+  const [name, setName] = useState("");
   const createAccount = useCreateAccount();
 
   function submit() {
     if (!currency) {
       return;
     }
-    createAccount.mutate(currency, {
-      onSuccess: () => {
-        toast.success(`${currency} account opened`);
-        onOpenChange(false);
+    /* An empty name is sent as undefined: the backend then names the account
+       after its currency, rather than storing a blank. */
+    createAccount.mutate(
+      { currency, name: name.trim() || undefined },
+      {
+        onSuccess: (account) => {
+          toast.success(`${account.name} opened`);
+          onOpenChange(false);
+        },
       },
-    });
+    );
   }
 
   return (
@@ -92,6 +100,18 @@ export function CreateAccountDialog({ open, onOpenChange, takenCurrencies }: Cre
               ? "You already hold an account in every supported currency."
               : "New accounts start at a zero balance and are immediately active."}
           </FieldDescription>
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="account-name">Name</FieldLabel>
+          <Input
+            id="account-name"
+            value={name}
+            maxLength={MAX_ACCOUNT_NAME_LENGTH}
+            placeholder={currency ? `${currency} account` : "Spending"}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <FieldDescription>Optional. You can rename the account later.</FieldDescription>
         </Field>
 
         <DialogFooter>

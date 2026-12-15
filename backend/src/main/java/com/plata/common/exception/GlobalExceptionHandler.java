@@ -2,10 +2,14 @@ package com.plata.common.exception;
 
 import com.plata.account.exception.AccountCannotReceiveException;
 import com.plata.account.exception.AccountCannotSendException;
+import com.plata.account.exception.AccountNotEmptyException;
 import com.plata.account.exception.AccountNotFoundException;
 import com.plata.account.exception.InsufficientFundsException;
+import com.plata.account.exception.InvalidAccountStatusTransitionException;
 import com.plata.account.exception.NotSameCurrencyException;
 import com.plata.account.exception.SameAccountTransferException;
+import com.plata.common.idempotency.IdempotencyKeyReusedException;
+import com.plata.common.idempotency.OperationInProgressException;
 import com.plata.customer.exception.CustomerNotActiveException;
 import com.plata.customer.exception.CustomerNotFoundException;
 import com.plata.customer.exception.EmailAlreadyExistsException;
@@ -17,6 +21,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -129,13 +134,55 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             AccountCannotSendException.class,
             InsufficientFundsException.class,
             NotSameCurrencyException.class,
-            SameAccountTransferException.class
+            SameAccountTransferException.class,
+            AccountNotEmptyException.class,
+            InvalidAccountStatusTransitionException.class
     })
     public ResponseEntity<ErrorResponse> handleAccountStateConflict(
             RuntimeException ex,
             HttpServletRequest request
     ) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    // ------------------------------------------------------------ idempotency
+
+    /**
+     * Both are 409, and both tell the caller to stop rather than to retry immediately: one key is
+     * being used for two different requests, or the operation behind this key has not finished.
+     * Neither is a reason to send the money again.
+     */
+    @ExceptionHandler({
+            IdempotencyKeyReusedException.class,
+            OperationInProgressException.class
+    })
+    public ResponseEntity<ErrorResponse> handleIdempotencyConflict(
+            RuntimeException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Idempotency conflict on {}: {}", request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    // ------------------------------------------------------------ concurrency
+
+    /**
+     * Two requests tried to change the same account at once and this one lost.
+     *
+     * <p>Answered as 409 rather than 500 because nothing is broken: the caller may simply send it
+     * again. Money movements take a row lock and so queue rather than fail; this is reachable
+     * from the lifecycle operations, which rely on {@code @Version}.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLockingFailure(
+            OptimisticLockingFailureException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Concurrent modification on {}", request.getRequestURI(), ex);
+        return build(
+                HttpStatus.CONFLICT,
+                "The account was modified by another request; please try again",
+                request);
     }
 
     // ------------------------------------------------------------- persistence

@@ -1,13 +1,18 @@
 package com.plata.account.dto;
 
+import com.plata.account.entity.Account;
 import com.plata.common.money.Currency;
 import jakarta.validation.constraints.NotNull;
-import lombok.Getter;
+import jakarta.validation.constraints.Size;
 
-@Getter
-public class CreateAccountRequestDto {
+/**
+ * @param name optional; an account opened without one is named after its currency
+ */
+public record CreateAccountRequestDto(
+        @NotNull(message = "Currency is required")
+        Currency currency,
 
-    @NotNull(message = "Currency is required")
-    private Currency currency;
-
+        @Size(max = Account.MAX_NAME_LENGTH, message = "Account name must be at most 60 characters")
+        String name
+) {
 }

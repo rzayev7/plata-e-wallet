@@ -45,12 +45,13 @@ The real product is the engineering experience gained while building it.
 
 ### Version 1
 
-* User Authentication & Authorization
-* User Management
-* Wallet Management
-* Double-Entry Ledger
-* Money Transfers
-* Transaction History
+* User Authentication & Authorization ✅
+* User Management ✅
+* Account Management ✅
+* Double-Entry Ledger ✅
+* Money Transfers ✅
+* Transaction History ✅
+* Idempotent Money Operations ✅
 * Audit Logging
 * Administrative APIs
 
@@ -169,6 +170,60 @@ All endpoints accept and return JSON. Authenticated endpoints expect `Authorizat
 | `POST` | `/customers/logout` | refresh token in body | Revoke the presented refresh token. 204 whether or not it existed. |
 | `GET` | `/customers/me` | access token | The profile of the caller, taken from the token. |
 | `GET` | `/customers` | access token, `ADMIN` | Administrative listing of all customers. |
+| `POST` | `/accounts/create` | access token | Open an account in a currency. One per currency per customer. |
+| `GET` | `/accounts` | access token | The caller's accounts, with balances. |
+| `GET` | `/accounts/{id}` | access token | One account. |
+| `GET` | `/accounts/{id}/transactions` | access token | Paged history, newest first. `?page=0&size=20`. |
+| `POST` | `/accounts/{id}/deposit` | access token | Add money. Accepts `Idempotency-Key`. |
+| `POST` | `/accounts/{id}/withdraw` | access token | Take money out. Accepts `Idempotency-Key`. |
+| `POST` | `/accounts/{id}/transfer` | access token | Send to another account of the same currency. Accepts `Idempotency-Key`. |
+| `POST` | `/accounts/{id}/freeze` | access token | Stop the account sending; it can still receive. |
+| `POST` | `/accounts/{id}/unfreeze` | access token | Lift a freeze. |
+| `POST` | `/accounts/{id}/close` | access token | Permanent, and only at a zero balance. |
+| `POST` | `/accounts/{id}/rename` | access token | Change the display name. |
+
+An account belonging to another customer is reported as `404`, never `403`: a `403` would confirm
+that the id exists.
+
+### Money
+
+Amounts are **minor units** everywhere the API accepts or returns a number — `1050` is `10.50`.
+The one exception is `balance` on an account, which is a major-unit **string** (`"10.50"`),
+because a JSON number would be parsed into a float by most clients and `10.50` has no exact float
+representation.
+
+### The ledger
+
+Balances are not stored. Every movement is a transaction holding two entries whose debits and
+credits sum to zero, and an account's balance is the sum of its entries — so a balance can always
+be explained by the movements that produced it, and cannot drift from them
+([ADR-0007](docs/adr/0007-double-entry-ledger-as-the-source-of-balances.md)).
+
+Money entering or leaving the platform is balanced against the `SYSTEM` account for that currency.
+In history, `direction` is relative to the account being viewed: `CREDIT` raised its balance,
+`DEBIT` lowered it. Deposits and withdrawals carry no counterparty, because the other side is the
+platform itself.
+
+Movements take a pessimistic row lock on the accounts involved, in ascending id order, so
+concurrent transfers cannot overdraw an account or deadlock against each other.
+
+### Idempotency
+
+The three money endpoints accept an optional `Idempotency-Key` header. The first request under a
+key runs and its response is stored; a retry under the same key returns that response and moves no
+money, which makes a timed-out request safe to send again
+([ADR-0008](docs/adr/0008-idempotent-money-operations.md)).
+
+```bash
+curl -X POST localhost:8080/accounts/$ACCOUNT/deposit \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -H 'Content-Type: application/json' \
+  -d '{"amount": 10000, "reference": "Payday"}'
+```
+
+Reusing a key for a *different* payload is rejected with `409`, as is a request whose key is still
+in flight — in both cases the client must not send the payment again under a fresh key.
 
 Access tokens are HS256 JWTs valid for 15 minutes. Refresh tokens are opaque 256-bit random
 values, stored only as a SHA-256 hash, valid for 30 days, and single-use — refreshing revokes the
@@ -224,8 +279,15 @@ test configuration.
 
 🚧 **Active Development**
 
-Phase 0 (engineering foundation) and Phase 1 (identity and access) are complete. Phase 2 (wallet
-management) is in progress.
+Phase 0 (engineering foundation), Phase 1 (identity and access) and Phase 2 (account management,
+including status and renaming) are complete. Phase 3 (ledger) and Phase 4 (money transfers) are
+largely done: the double-entry ledger is in place and balances derive from it, deposits,
+withdrawals and transfers are recorded, history is readable, and money operations are idempotent
+and safe under concurrency.
+
+Still outstanding in those phases: a dedicated audit trail distinct from the application logs
+(Phase 5), and reclaiming idempotency keys left behind by an operation that died mid-flight
+(see [ADR-0008](docs/adr/0008-idempotent-money-operations.md)).
 
 See [`docs/roadmap/ROADMAP.md`](docs/roadmap/ROADMAP.md) for the full plan and
 [`docs/adr/README.md`](docs/adr/README.md) for the decisions taken so far.

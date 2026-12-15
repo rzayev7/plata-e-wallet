@@ -34,12 +34,19 @@ class CustomerAuthIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void resetDatabase() {
-        // Child tables first: messages and refresh_tokens point at customers, the transfer table points
-        // at accounts, and accounts point at their owning customer.
-        jdbcTemplate.execute("DELETE FROM messages");
-        jdbcTemplate.execute("DELETE FROM transfer");
+        // Child tables first: ledger entries point at transactions and accounts, chat_message,
+        // refresh_tokens and idempotency_keys point at customers, and accounts point at their
+        // owning customer.
+        //
+        // The SYSTEM accounts are left alone. Migration V11 seeds one per currency and nothing
+        // recreates them between tests, so deleting them would leave every later deposit with no
+        // counterparty to balance against.
+        jdbcTemplate.execute("DELETE FROM ledger_entries");
+        jdbcTemplate.execute("DELETE FROM ledger_transactions");
+        jdbcTemplate.execute("DELETE FROM idempotency_keys");
+        jdbcTemplate.execute("DELETE FROM chat_message");
         jdbcTemplate.execute("DELETE FROM refresh_tokens");
-        jdbcTemplate.execute("DELETE FROM accounts");
+        jdbcTemplate.execute("DELETE FROM accounts WHERE type = 'CUSTOMER'");
         jdbcTemplate.execute("DELETE FROM customers");
     }
 
@@ -60,7 +67,7 @@ class CustomerAuthIntegrationTest extends AbstractIntegrationTest {
                     .andExpect(jsonPath("$.passwordHash").doesNotExist());
 
             assertThat(count("customers")).isEqualTo(1);
-            assertThat(count("accounts"))
+            assertThat(countCustomerAccounts())
                     .as("registration creates the customer only; accounts are opened explicitly")
                     .isZero();
         }
@@ -434,6 +441,13 @@ class CustomerAuthIntegrationTest extends AbstractIntegrationTest {
 
     private int count(String table) {
         Integer count = jdbcTemplate.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    /** Excludes the SYSTEM accounts that migration V11 seeds, which are always present. */
+    private int countCustomerAccounts() {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM accounts WHERE type = 'CUSTOMER'", Integer.class);
         return count == null ? 0 : count;
     }
 }

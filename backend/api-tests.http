@@ -99,6 +99,46 @@ Authorization: Bearer {{accessToken}}
   "amount": 200
 }
 
-### 10. Transfer history -> only transfers touching the caller's accounts, newest first
-GET http://localhost:8080/transfers?page=0&size=20
+### 10. Account history -> deposits, withdrawals and transfers, newest first
+# Replaces GET /transfers, which read the transfer table that migration V11
+# dropped. This covers deposits and withdrawals too, which that table never held.
+# `direction` is relative to this account: CREDIT raised its balance.
+GET http://localhost:8080/accounts/{{accountId}}/transactions?page=0&size=20
+Authorization: Bearer {{accessToken}}
+
+### 11. The same transfer from the recipient's side -> CREDIT instead of DEBIT
+GET http://localhost:8080/accounts/{{recipientAccountId}}/transactions?page=0&size=20
+Authorization: Bearer {{recipientToken}}
+
+### 12. An idempotent deposit -> run it twice; the balance moves once
+# Change the key by hand to make it a new operation.
+POST http://localhost:8080/accounts/{{accountId}}/deposit
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+Idempotency-Key: 7b2f1c54-0000-4000-8000-000000000001
+
+{
+  "amount": 500,
+  "reference": "Payday"
+}
+
+### 13. Rename the account
+POST http://localhost:8080/accounts/{{accountId}}/rename
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "name": "Spending"
+}
+
+### 14. Freeze -> the account can still receive, but can no longer send
+POST http://localhost:8080/accounts/{{accountId}}/freeze
+Authorization: Bearer {{accessToken}}
+
+### 15. Unfreeze
+POST http://localhost:8080/accounts/{{accountId}}/unfreeze
+Authorization: Bearer {{accessToken}}
+
+### 16. Close -> 409 unless the balance is exactly zero
+POST http://localhost:8080/accounts/{{accountId}}/close
 Authorization: Bearer {{accessToken}}
